@@ -1,0 +1,381 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated user profile isolating PII such as email addresses.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the account owner."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Display name for the account."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160,
+          "description": "Private account email address (never exposed publicly)."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["member"],
+          "description": "Fixed client-side role to prevent self-assigned privilege escalation."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "IssuerIdentity": {
+      "title": "IssuerIdentity",
+      "description": "Publicly resolvable Decentralized Identifier (DID) document binding an authority to an ECDSA P-256 public key.",
+      "type": "object",
+      "properties": {
+        "issuerId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "did": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 160,
+          "pattern": "^did:signet:[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "organization": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "roleTitle": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "publicKeyX": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_\\-]+$"
+        },
+        "publicKeyY": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_\\-]+$"
+        },
+        "keyFingerprint": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "rotated"]
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "issuerId",
+        "did",
+        "displayName",
+        "organization",
+        "roleTitle",
+        "publicKeyX",
+        "publicKeyY",
+        "keyFingerprint",
+        "status",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Credential": {
+      "title": "Credential",
+      "description": "Cryptographically signed Verifiable Credential envelope bound to an issuer DID with live revocation status.",
+      "type": "object",
+      "properties": {
+        "credentialId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "schemaType": {
+          "type": "string",
+          "enum": ["academic", "employment", "clearance", "license", "membership", "custom"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "issuerId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "issuerDid": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 160,
+          "pattern": "^did:signet:[a-zA-Z0-9_\\-]+$"
+        },
+        "issuerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "issuerOrg": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "holderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "holderDid": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "claims": {
+          "type": "object",
+          "description": "Map of up to 12 string claim attributes covered by the canonical digest and ECDSA signature."
+        },
+        "canonicalDigest": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "signature": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 180,
+          "pattern": "^[A-Za-z0-9_\\-]+$"
+        },
+        "publicKeyX": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_\\-]+$"
+        },
+        "publicKeyY": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 64,
+          "pattern": "^[A-Za-z0-9_\\-]+$"
+        },
+        "keyFingerprint": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "revoked"]
+        },
+        "revocationReason": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "issuedAt": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 40
+        },
+        "expiresAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "revokedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "ipfsCid": {
+          "type": "string",
+          "maxLength": 120,
+          "pattern": "^[a-zA-Z0-9]*$",
+          "description": "Optional IPFS CID returned by Pinata after pinning the signed credential envelope."
+        },
+        "chainTxHash": {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^(0x[a-fA-F0-9]{64})?$",
+          "description": "Optional Polygon Amoy Testnet transaction hash anchoring the canonical SHA-256 digest."
+        },
+        "chainId": {
+          "type": "string",
+          "maxLength": 16,
+          "description": "Optional EVM chain ID (e.g., 80002 for Polygon Amoy)."
+        },
+        "anchorWallet": {
+          "type": "string",
+          "maxLength": 48,
+          "pattern": "^(0x[a-fA-F0-9]{40})?$",
+          "description": "Optional issuer wallet address that broadcast the anchor transaction."
+        },
+        "revokeTxHash": {
+          "type": "string",
+          "maxLength": 80,
+          "pattern": "^(0x[a-fA-F0-9]{64})?$",
+          "description": "Optional Polygon Amoy transaction hash recording on-chain revocation."
+        }
+      },
+      "required": [
+        "credentialId",
+        "schemaType",
+        "title",
+        "issuerId",
+        "issuerDid",
+        "issuerName",
+        "issuerOrg",
+        "holderName",
+        "holderDid",
+        "summary",
+        "claims",
+        "canonicalDigest",
+        "signature",
+        "publicKeyX",
+        "publicKeyY",
+        "keyFingerprint",
+        "status",
+        "revocationReason",
+        "issuedAt",
+        "expiresAt",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RevocationRecord": {
+      "title": "RevocationRecord",
+      "description": "Immutable append-only audit entry recording revocation of a previously issued credential.",
+      "type": "object",
+      "properties": {
+        "credentialId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "credentialTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "issuerId": {
+          "type": "string",
+          "minLength": 4,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "issuerDid": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 160,
+          "pattern": "^did:signet:[a-zA-Z0-9_\\-]+$"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 300
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "credentialId",
+        "credentialTitle",
+        "issuerId",
+        "issuerDid",
+        "reason",
+        "ownerId",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "UserProfile" },
+      "description": "Private user account profiles isolating email addresses per user."
+    },
+    "/issuers/{issuerId}": {
+      "schema": { "$ref": "IssuerIdentity" },
+      "description": "Publicly resolvable DID documents binding issuing authorities to ECDSA P-256 public keys."
+    },
+    "/credentials/{credentialId}": {
+      "schema": { "$ref": "Credential" },
+      "description": "Verifiable credential records readable by exact ID for verification, owner-scoped for list queries."
+    },
+    "/revocations/{credentialId}": {
+      "schema": { "$ref": "RevocationRecord" },
+      "description": "Immutable revocation ledger readable by exact ID for live verification, owner-scoped for list queries."
+    }
+  }
+}

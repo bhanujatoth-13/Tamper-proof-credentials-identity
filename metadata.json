@@ -1,0 +1,6 @@
+{
+  "name": "Signet",
+  "description": "Tamper-proof verifiable credentials and decentralized identity registry with ECDSA P-256 signing, canonical SHA-256 verification, and live revocation auditing.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

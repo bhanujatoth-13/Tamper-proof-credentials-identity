@@ -1,0 +1,309 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all reads and writes by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 3: Reusable Hardened Primitives
+    // -------------------------------------------------------------------------
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEntityId(id) {
+      return id is string && id.size() >= 4 && id.size() <= 64 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDid(did) {
+      return did is string && did.size() >= 16 && did.size() <= 160 && did.matches('^did:signet:[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidB64UrlCoord(val) {
+      return val is string && val.size() >= 32 && val.size() <= 64 && val.matches('^[A-Za-z0-9_\\-]+$');
+    }
+
+    function isValidFingerprint(fp) {
+      return fp is string && fp.size() >= 16 && fp.size() <= 64 && fp.matches('^[a-f0-9]+$');
+    }
+
+    // -------------------------------------------------------------------------
+    // Phase 2: Validation Blueprints (strict key allowlists & type/size bounds)
+    // -------------------------------------------------------------------------
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.role is string && data.role == 'member'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidIssuerIdentity(data) {
+      return data.keys().hasAll([
+          'issuerId', 'did', 'displayName', 'organization', 'roleTitle',
+          'publicKeyX', 'publicKeyY', 'keyFingerprint', 'status', 'ownerId',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'issuerId', 'did', 'displayName', 'organization', 'roleTitle',
+          'publicKeyX', 'publicKeyY', 'keyFingerprint', 'status', 'ownerId',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidEntityId(data.issuerId)
+        && isValidDid(data.did)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.organization is string && data.organization.size() >= 1 && data.organization.size() <= 120
+        && data.roleTitle is string && data.roleTitle.size() <= 100
+        && isValidB64UrlCoord(data.publicKeyX)
+        && isValidB64UrlCoord(data.publicKeyY)
+        && isValidFingerprint(data.keyFingerprint)
+        && data.status is string && data.status in ['active', 'rotated']
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCredential(data) {
+      return data.keys().hasAll([
+          'credentialId', 'schemaType', 'title', 'issuerId', 'issuerDid',
+          'issuerName', 'issuerOrg', 'holderName', 'holderDid', 'summary',
+          'claims', 'canonicalDigest', 'signature', 'publicKeyX', 'publicKeyY',
+          'keyFingerprint', 'status', 'revocationReason', 'issuedAt', 'expiresAt',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'credentialId', 'schemaType', 'title', 'issuerId', 'issuerDid',
+          'issuerName', 'issuerOrg', 'holderName', 'holderDid', 'summary',
+          'claims', 'canonicalDigest', 'signature', 'publicKeyX', 'publicKeyY',
+          'keyFingerprint', 'status', 'revocationReason', 'issuedAt', 'expiresAt',
+          'ownerId', 'createdAt', 'updatedAt', 'revokedAt',
+          'ipfsCid', 'chainTxHash', 'chainId', 'anchorWallet', 'revokeTxHash'
+        ])
+        && isValidEntityId(data.credentialId)
+        && data.schemaType is string && data.schemaType in ['academic', 'employment', 'clearance', 'license', 'membership', 'custom']
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 120
+        && isValidEntityId(data.issuerId)
+        && isValidDid(data.issuerDid)
+        && data.issuerName is string && data.issuerName.size() >= 1 && data.issuerName.size() <= 100
+        && data.issuerOrg is string && data.issuerOrg.size() >= 1 && data.issuerOrg.size() <= 120
+        && data.holderName is string && data.holderName.size() >= 1 && data.holderName.size() <= 120
+        && data.holderDid is string && data.holderDid.size() <= 160
+        && data.summary is string && data.summary.size() <= 400
+        && data.claims is map && data.claims.size() <= 12
+        && data.canonicalDigest is string && data.canonicalDigest.size() == 64 && data.canonicalDigest.matches('^[a-f0-9]{64}$')
+        && data.signature is string && data.signature.size() >= 64 && data.signature.size() <= 180 && data.signature.matches('^[A-Za-z0-9_\\-]+$')
+        && isValidB64UrlCoord(data.publicKeyX)
+        && isValidB64UrlCoord(data.publicKeyY)
+        && isValidFingerprint(data.keyFingerprint)
+        && data.status is string && data.status in ['active', 'revoked']
+        && data.revocationReason is string && data.revocationReason.size() <= 300
+        && data.issuedAt is string && data.issuedAt.size() >= 10 && data.issuedAt.size() <= 40
+        && data.expiresAt is string && data.expiresAt.size() <= 40
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp
+        && (!('revokedAt' in data) || data.revokedAt is timestamp)
+        && (!('ipfsCid' in data) || (data.ipfsCid is string && data.ipfsCid.size() <= 120 && data.ipfsCid.matches('^[a-zA-Z0-9]*$')))
+        && (!('chainTxHash' in data) || (data.chainTxHash is string && data.chainTxHash.size() <= 80 && data.chainTxHash.matches('^(0x[a-fA-F0-9]{64})?$')))
+        && (!('chainId' in data) || (data.chainId is string && data.chainId.size() <= 16 && data.chainId.matches('^[0-9]*$')))
+        && (!('anchorWallet' in data) || (data.anchorWallet is string && data.anchorWallet.size() <= 48 && data.anchorWallet.matches('^(0x[a-fA-F0-9]{40})?$')))
+        && (!('revokeTxHash' in data) || (data.revokeTxHash is string && data.revokeTxHash.size() <= 80 && data.revokeTxHash.matches('^(0x[a-fA-F0-9]{64})?$')));
+    }
+
+    function isValidRevocationRecord(data) {
+      return data.keys().hasAll([
+          'credentialId', 'credentialTitle', 'issuerId', 'issuerDid',
+          'reason', 'ownerId', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'credentialId', 'credentialTitle', 'issuerId', 'issuerDid',
+          'reason', 'ownerId', 'createdAt'
+        ])
+        && isValidEntityId(data.credentialId)
+        && data.credentialTitle is string && data.credentialTitle.size() >= 2 && data.credentialTitle.size() <= 120
+        && isValidEntityId(data.issuerId)
+        && isValidDid(data.issuerDid)
+        && data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 300
+        && data.ownerId is string && data.ownerId == request.auth.uid && isValidId(data.ownerId)
+        && data.createdAt is timestamp;
+    }
+
+    function issuerMatchesIncoming(data) {
+      let issuerPath = /databases/$(database)/documents/issuers/$(data.issuerId);
+      return exists(issuerPath)
+        && get(issuerPath).data.ownerId == request.auth.uid
+        && get(issuerPath).data.status == 'active'
+        && get(issuerPath).data.did == data.issuerDid
+        && get(issuerPath).data.publicKeyX == data.publicKeyX
+        && get(issuerPath).data.publicKeyY == data.publicKeyY
+        && get(issuerPath).data.keyFingerprint == data.keyFingerprint;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /users/{userId} (Strict PII Isolation)
+    // -------------------------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /issuers/{issuerId} (Public DID Documents)
+    // -------------------------------------------------------------------------
+    match /issuers/{issuerId} {
+      // Public exact-ID lookup enables external verifiers to bind DIDs to public keys
+      allow get: if isValidId(issuerId);
+      // Owner-scoped listing prevents scraping across accounts
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidEntityId(issuerId)
+        && isValidIssuerIdentity(incoming())
+        && incoming().issuerId == issuerId
+        && incoming().status == 'active'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerified()
+        && isValidEntityId(issuerId)
+        && isValidIssuerIdentity(incoming())
+        && existing().ownerId == request.auth.uid
+        && existing().status == 'active'
+        && incoming().issuerId == existing().issuerId
+        && incoming().did == existing().did
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().publicKeyX == existing().publicKeyX
+        && incoming().publicKeyY == existing().publicKeyY
+        && incoming().keyFingerprint == existing().keyFingerprint
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Update display metadata
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'organization', 'roleTitle', 'updatedAt'])
+          // Action: Rotate / retire issuer key (terminal state transition)
+          || (
+            incoming().status == 'rotated'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /credentials/{credentialId} (Verifiable Credentials)
+    // -------------------------------------------------------------------------
+    match /credentials/{credentialId} {
+      // Public exact-ID lookup enables direct shareable verification links (?verify=<id>)
+      allow get: if isValidId(credentialId);
+      // Owner-scoped listing prevents enumeration of other accounts' credentials
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidEntityId(credentialId)
+        && isValidCredential(incoming())
+        && incoming().credentialId == credentialId
+        && incoming().status == 'active'
+        && incoming().revocationReason == ''
+        && !('revokedAt' in incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && issuerMatchesIncoming(incoming());
+
+      allow update: if isVerified()
+        && isValidEntityId(credentialId)
+        && isValidCredential(incoming())
+        && existing().ownerId == request.auth.uid
+        && existing().status == 'active'
+        && incoming().credentialId == existing().credentialId
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Attach IPFS CID or Polygon Amoy on-chain anchor metadata (never touches signed claims)
+          (
+            incoming().status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['ipfsCid', 'chainTxHash', 'chainId', 'anchorWallet', 'updatedAt'])
+          )
+          // Action: Atomic permanent revocation
+          || (
+            incoming().status == 'revoked'
+            && incoming().revocationReason.size() >= 3
+            && incoming().revokedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'revocationReason', 'revokedAt', 'revokeTxHash', 'updatedAt'])
+            && existsAfter(/databases/$(database)/documents/revocations/$(credentialId))
+          )
+        );
+
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Collection: /revocations/{credentialId} (Append-Only Revocation Ledger)
+    // -------------------------------------------------------------------------
+    match /revocations/{credentialId} {
+      // Public exact-ID lookup enables live revocation checks during verification
+      allow get: if isValidId(credentialId);
+      // Owner-scoped listing prevents cross-account enumeration
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerified()
+        && isValidEntityId(credentialId)
+        && isValidRevocationRecord(incoming())
+        && incoming().credentialId == credentialId
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/credentials/$(credentialId))
+        && get(/databases/$(database)/documents/credentials/$(credentialId)).data.ownerId == request.auth.uid
+        && get(/databases/$(database)/documents/credentials/$(credentialId)).data.issuerId == incoming().issuerId
+        && get(/databases/$(database)/documents/credentials/$(credentialId)).data.issuerDid == incoming().issuerDid
+        && get(/databases/$(database)/documents/credentials/$(credentialId)).data.title == incoming().credentialTitle
+        && getAfter(/databases/$(database)/documents/credentials/$(credentialId)).data.status == 'revoked';
+
+      allow update: if false;
+      allow delete: if false;
+    }
+  }
+}
