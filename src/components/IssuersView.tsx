@@ -74,7 +74,7 @@ export function IssuersView({
   }
 
   function handleCopy(value: string, key: string) {
-    navigator.clipboard.writeText(value);
+    void navigator.clipboard.writeText(value).catch(() => {});
     setCopiedId(key);
     setTimeout(() => setCopiedId((prev) => (prev === key ? null : prev)), 1800);
   }

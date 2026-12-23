@@ -56,11 +56,12 @@ export async function verifyFirebaseBearerToken(authHeader: string | null): Prom
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ idToken }),
         cache: 'no-store',
+        signal: AbortSignal.timeout(8_000),
       }
     );
     if (!verifyRes.ok) return false;
     const data = (await verifyRes.json()) as { users?: Array<{ emailVerified?: boolean }> };
-    return Boolean(data.users && data.users.length > 0 && data.users[0].emailVerified !== false);
+    return Boolean(data.users && data.users.length > 0 && data.users[0].emailVerified === true);
   } catch {
     return false;
   }

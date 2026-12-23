@@ -72,7 +72,7 @@ export function CertificateCard({
     qrValue ||
     (typeof window !== 'undefined'
       ? `${window.location.origin}/?verify=${encodeURIComponent(credentialId)}`
-      : `https://signet.local/?verify=${credentialId}`);
+      : `https://signet.local/?verify=${encodeURIComponent(credentialId)}`);
 
   return (
     <article

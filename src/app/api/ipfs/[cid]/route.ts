@@ -20,15 +20,14 @@ export async function GET(
   const gateway = resolveGatewayOrigin();
   const targetUrl = `${gateway}/ipfs/${cid}`;
 
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 12000);
   try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 12000);
     const upstream = await fetch(targetUrl, {
       signal: controller.signal,
       headers: { Accept: 'application/json' },
       cache: 'no-store',
     });
-    clearTimeout(timeout);
 
     if (!upstream.ok) {
       return NextResponse.json(
@@ -43,7 +42,7 @@ export async function GET(
     }
 
     const text = await upstream.text();
-    if (text.length > MAX_BYTES) {
+    if (Buffer.byteLength(text, 'utf8') > MAX_BYTES) {
       return NextResponse.json(
         { error: 'IPFS payload exceeds maximum credential size (256 KB).' },
         { status: 413 }
@@ -73,5 +72,7 @@ export async function GET(
           ? err.message
           : 'Unable to fetch from IPFS gateway.';
     return NextResponse.json({ error: msg }, { status: 502 });
+  } finally {
+    clearTimeout(timeout);
   }
 }

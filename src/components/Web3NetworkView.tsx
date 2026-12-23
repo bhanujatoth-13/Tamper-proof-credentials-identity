@@ -125,7 +125,7 @@ export function Web3NetworkView({
   }
 
   function handleCopyContract() {
-    navigator.clipboard.writeText(SIGNET_REGISTRY_SOURCE);
+    void navigator.clipboard.writeText(SIGNET_REGISTRY_SOURCE).catch(() => {});
     setCopiedContract(true);
     setTimeout(() => setCopiedContract(false), 1800);
   }
@@ -153,7 +153,7 @@ export function Web3NetworkView({
       if (hasCode) {
         setContractCheck('ok');
         setContractMsg(
-          `Contract bytecode verified on ${activeNet.shortName}. Issuance and verification will call issue(bytes32) and verify(bytes32).`
+          `Contract bytecode verified on ${activeNet.shortName}. Issuance and verification will call issue(bytes32, string ipfsCid) and verify(bytes32).`
         );
       } else {
         setContractCheck('missing');
@@ -241,7 +241,7 @@ export function Web3NetworkView({
   }
 
   function handleCopyCid(cid: string) {
-    navigator.clipboard.writeText(cid);
+    void navigator.clipboard.writeText(cid).catch(() => {});
     setCopiedCid(true);
     setTimeout(() => setCopiedCid(false), 1800);
   }

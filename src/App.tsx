@@ -85,6 +85,7 @@ function SignetApp() {
   const [credentials, setCredentials] = useState<CredentialRecord[]>([]);
   const [revocations, setRevocations] = useState<RevocationRecord[]>([]);
   const [loadingData, setLoadingData] = useState(false);
+  const [dataError, setDataError] = useState<string | null>(null);
 
   const { address: walletAddress, chainId: walletChainId, isConnected: walletConnected } = useAccount();
   const { data: walletBalance } = useBalance({
@@ -145,6 +146,7 @@ function SignetApp() {
 
   const refreshData = useCallback(async (uid: string) => {
     setLoadingData(true);
+    setDataError(null);
     try {
       const [issList, credList, revList] = await Promise.all([
         listMyIssuers(uid),
@@ -154,6 +156,10 @@ function SignetApp() {
       setIssuers(issList);
       setCredentials(credList);
       setRevocations(revList);
+    } catch (err) {
+      setDataError(
+        err instanceof Error ? err.message : 'Unable to load registry records from Firestore.'
+      );
     } finally {
       setLoadingData(false);
     }
@@ -164,14 +170,23 @@ function SignetApp() {
       setIssuers([]);
       setCredentials([]);
       setRevocations([]);
+      setDataError(null);
       return;
     }
 
     let cancelled = false;
     (async () => {
-      await ensureUserProfile(user);
-      if (!cancelled) {
-        await refreshData(user.uid);
+      try {
+        await ensureUserProfile(user);
+        if (!cancelled) {
+          await refreshData(user.uid);
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setDataError(
+            err instanceof Error ? err.message : 'Unable to initialize your account profile.'
+          );
+        }
       }
     })();
 
@@ -197,9 +212,14 @@ function SignetApp() {
   }
 
   async function handleSignOut() {
-    await signOutUser();
-    setSelectedCredential(null);
-    setActiveView('overview');
+    try {
+      await signOutUser();
+    } catch {
+      // Ignore transient sign-out errors and reset local view state.
+    } finally {
+      setSelectedCredential(null);
+      setActiveView('overview');
+    }
   }
 
   function handleNavigate(view: AppView) {
@@ -471,6 +491,21 @@ function SignetApp() {
         </header>
 
         <main className="flex-1 max-w-[1200px] w-full mx-auto px-4 sm:px-8 py-8">
+          {dataError ? (
+            <div
+              role="alert"
+              className="mb-6 flex items-center justify-between gap-4 p-3.5 text-sm text-[#B91C1C] bg-red-50/70 border border-red-200 rounded-lg"
+            >
+              <span className="break-words">{dataError}</span>
+              <button
+                type="button"
+                onClick={() => user && void refreshData(user.uid)}
+                className="px-3 py-1 text-xs font-medium text-[#B91C1C] bg-white border border-red-200 rounded-md hover:bg-red-50 whitespace-nowrap shrink-0 cursor-pointer"
+              >
+                Retry
+              </button>
+            </div>
+          ) : null}
           {activeView === 'overview' && (
             <OverviewView
               issuers={issuers}

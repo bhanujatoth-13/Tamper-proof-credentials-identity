@@ -33,7 +33,7 @@ export async function POST(req: NextRequest) {
   }
 
   const rawText = await req.text();
-  if (rawText.length > MAX_BODY_BYTES) {
+  if (Buffer.byteLength(rawText, 'utf8') > MAX_BODY_BYTES) {
     return NextResponse.json(
       { error: 'Credential envelope exceeds maximum size (256 KB).' },
       { status: 413 }
@@ -89,6 +89,7 @@ export async function POST(req: NextRequest) {
         pinataContent: envelope,
       }),
       cache: 'no-store',
+      signal: AbortSignal.timeout(30_000),
     });
 
     if (!pinataRes.ok) {

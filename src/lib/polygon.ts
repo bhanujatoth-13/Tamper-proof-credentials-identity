@@ -539,10 +539,11 @@ export async function verifyHashOnContract(
   }
 
   try {
-    const rpc = new JsonRpcProvider(target.rpcUrl, {
-      chainId: target.chainIdDecimal,
-      name: target.rpcNetworkName,
-    });
+    const rpc = new JsonRpcProvider(
+      target.rpcUrl,
+      { chainId: target.chainIdDecimal, name: target.rpcNetworkName },
+      { staticNetwork: true }
+    );
     const contract = new Contract(contractAddress, SIGNET_REGISTRY_ABI, rpc);
     const docHash = toBytes32Digest(canonicalDigest);
     const [exists, issuer, timestamp, ipfsCid] = (await contract.verify(docHash)) as [
@@ -584,10 +585,11 @@ export async function testContractConnection(
   if (!isAddress(contractAddress)) return false;
   const target = getNetworkConfig(networkKey);
   try {
-    const rpc = new JsonRpcProvider(target.rpcUrl, {
-      chainId: target.chainIdDecimal,
-      name: target.rpcNetworkName,
-    });
+    const rpc = new JsonRpcProvider(
+      target.rpcUrl,
+      { chainId: target.chainIdDecimal, name: target.rpcNetworkName },
+      { staticNetwork: true }
+    );
     const code = await rpc.getCode(contractAddress);
     return Boolean(code && code !== '0x');
   } catch {
@@ -621,10 +623,11 @@ export async function verifyAnchorOnAmoy(
   }
 
   try {
-    const rpc = new JsonRpcProvider(target.rpcUrl, {
-      chainId: target.chainIdDecimal,
-      name: target.rpcNetworkName,
-    });
+    const rpc = new JsonRpcProvider(
+      target.rpcUrl,
+      { chainId: target.chainIdDecimal, name: target.rpcNetworkName },
+      { staticNetwork: true }
+    );
 
     const [tx, receipt] = await Promise.all([
       rpc.getTransaction(txHash),

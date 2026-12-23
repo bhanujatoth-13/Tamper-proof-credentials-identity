@@ -116,7 +116,7 @@ export function VaultView({
   }, [credentials, searchQuery, statusFilter]);
 
   function handleCopy(value: string, key: string) {
-    navigator.clipboard.writeText(value);
+    void navigator.clipboard.writeText(value).catch(() => {});
     setCopiedKey(key);
     setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 1800);
   }

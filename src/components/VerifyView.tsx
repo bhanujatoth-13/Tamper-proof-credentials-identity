@@ -67,6 +67,13 @@ export function VerifyView({
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [checkRegistry, setCheckRegistry] = useState(true);
   const fileRef = useRef<HTMLInputElement>(null);
+  const anchorStateRef = useRef({ txHash: initialChainTxHash || '', chainId: initialChainId || '', cid: initialIpfsCid || '' });
+  const lastInitialEnvRef = useRef<SignedCredentialEnvelope | null>(null);
+  const lastInitialIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    anchorStateRef.current = { txHash: chainTxHash, chainId, cid: ipfsCid };
+  }, [chainTxHash, chainId, ipfsCid]);
 
   const runVerification = useCallback(
     async (
@@ -79,6 +86,7 @@ export function VerifyView({
         setParsedEnvelope(null);
         setResult(null);
         setChainResult(null);
+        setContractResult(null);
         return;
       }
 
@@ -88,6 +96,7 @@ export function VerifyView({
       } catch {
         setParsedEnvelope(null);
         setChainResult(null);
+        setContractResult(null);
         setResult({
           overallValid: false,
           digestMatches: false,
@@ -121,9 +130,9 @@ export function VerifyView({
             }
           | undefined;
 
-        let activeTxHash = anchorOverride?.txHash ?? chainTxHash;
-        let activeChainId = anchorOverride?.chainId ?? chainId;
-        let activeCid = anchorOverride?.cid ?? ipfsCid;
+        let activeTxHash = anchorOverride?.txHash ?? anchorStateRef.current.txHash;
+        let activeChainId = anchorOverride?.chainId ?? anchorStateRef.current.chainId;
+        let activeCid = anchorOverride?.cid ?? anchorStateRef.current.cid;
 
         if (shouldCheckRegistry && envelope?.credential?.issuerId && envelope?.credential?.credentialId) {
           const [issuer, revocation, liveRecord] = await Promise.all([
@@ -202,12 +211,13 @@ export function VerifyView({
         setChecking(false);
       }
     },
-    [chainTxHash, chainId, ipfsCid]
+    []
   );
 
   // Load initial envelope from Vault dossier
   useEffect(() => {
-    if (initialEnvelope) {
+    if (initialEnvelope && lastInitialEnvRef.current !== initialEnvelope) {
+      lastInitialEnvRef.current = initialEnvelope;
       const formatted = JSON.stringify(initialEnvelope, null, 2);
       setJsonText(formatted);
       setOriginalJson(formatted);
@@ -276,7 +286,8 @@ export function VerifyView({
   );
 
   useEffect(() => {
-    if (initialCredentialId && !initialEnvelope) {
+    if (initialCredentialId && !initialEnvelope && lastInitialIdRef.current !== initialCredentialId) {
+      lastInitialIdRef.current = initialCredentialId;
       void performLookup(initialCredentialId);
     }
   }, [initialCredentialId, initialEnvelope, performLookup]);
@@ -287,6 +298,7 @@ export function VerifyView({
     setChainId('');
     setIpfsCid('');
     setChainResult(null);
+    setContractResult(null);
     const sample = await createInteractiveSampleEnvelope();
     const formatted = JSON.stringify(sample, null, 2);
     setJsonText(formatted);
@@ -300,13 +312,23 @@ export function VerifyView({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    file.text().then((text) => {
-      setJsonText(text);
-      setOriginalJson(text);
-      setSourceLabel(`Uploaded: ${file.name}`);
-      setCheckRegistry(true);
-      void runVerification(text, true);
-    });
+    file
+      .text()
+      .then((text) => {
+        setChainTxHash('');
+        setChainId('');
+        setIpfsCid('');
+        setChainResult(null);
+        setContractResult(null);
+        setJsonText(text);
+        setOriginalJson(text);
+        setSourceLabel(`Uploaded: ${file.name}`);
+        setCheckRegistry(true);
+        void runVerification(text, true, { txHash: '', chainId: '', cid: '' });
+      })
+      .catch(() => {
+        setLookupError('Unable to read the selected file.');
+      });
   }
 
   function handleTamperOneField() {
@@ -676,16 +698,18 @@ export function VerifyView({
                     </li>
                   )}
 
-                  {chainResult && chainResult.decoded && (
+                  {chainResult && (
                     <li className="py-3 flex items-start justify-between gap-4">
                       <div>
                         <p className="font-medium text-slate-900">
                           {chainResult.networkName} On-Chain Proof
                         </p>
                         <p className="text-xs text-slate-500 mt-0.5">
-                          {chainResult.found && chainResult.digestMatches
+                          {chainResult.found && chainResult.confirmed && chainResult.decoded && chainResult.digestMatches
                             ? `Confirmed in block #${chainResult.blockNumber ?? '—'} on ${chainResult.networkName}`
-                            : chainResult.error || 'On-chain calldata digest mismatch'}
+                            : chainResult.found && !chainResult.decoded
+                              ? `Transaction confirmed on ${chainResult.networkName} (smart contract / non-calldata record)`
+                              : chainResult.error || 'On-chain calldata digest mismatch'}
                         </p>
                         <a
                           href={chainResult.explorerUrl}
@@ -697,10 +721,14 @@ export function VerifyView({
                           <ExternalLink className="w-3 h-3" />
                         </a>
                       </div>
-                      {chainResult.confirmed && chainResult.digestMatches ? (
+                      {chainResult.confirmed && chainResult.decoded && chainResult.digestMatches ? (
                         <span className="inline-flex items-center gap-1 text-xs font-medium text-[#15803D] shrink-0">
                           <CheckCircle2 className="w-4 h-4" />
                           Anchored
+                        </span>
+                      ) : chainResult.confirmed && !chainResult.decoded ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600 shrink-0">
+                          Confirmed
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 text-xs font-medium text-[#B91C1C] shrink-0">
@@ -719,7 +747,7 @@ export function VerifyView({
                           {ipfsCid}
                         </p>
                         <a
-                          href={`https://gateway.pinata.cloud/ipfs/${ipfsCid}`}
+                          href={`https://gateway.pinata.cloud/ipfs/${encodeURIComponent(ipfsCid)}`}
                           target="_blank"
                           rel="noreferrer"
                           className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-[#1D4ED8] hover:text-[#1E40AF]"
